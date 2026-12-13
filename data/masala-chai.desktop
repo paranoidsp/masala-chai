@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Masala Chai
+Comment=Offline astro toolkit: red light, star trails, timelapse
+Exec=masala-chai
+Icon=weather-clear-night-symbolic
+Categories=Utility;Astronomy;
+X-Purism-FormFactor=Workstation;Mobile;

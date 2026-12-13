@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Red Light
+Comment=Toggle the red light filter
+Exec=masala-chai redlight toggle
+Icon=night-light-symbolic
+Categories=Utility;
+X-Purism-FormFactor=Workstation;Mobile;
