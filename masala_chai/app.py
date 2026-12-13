@@ -6,17 +6,61 @@ from gi.repository import Adw, Gtk, GLib
 from . import redlight, stack, camera, __version__
 
 
+TOOLS = [
+    ("redlight", "Red Light", "night-light-symbolic", True),
+    ("stack", "Stack & Timelapse", "emblem-videos-symbolic", True),
+    ("camera", "Star Trails", "camera-photo-symbolic", camera.available()),
+]
+
+
 class Win(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Masala Chai", default_width=360, default_height=720)
         self.frames = []
+        self.nav = Adw.NavigationView()
+        self.set_content(self.nav)
+        self.nav.add(self.home_page())
+
+    def tool_page(self, tag, title, build):
         tv = Adw.ToolbarView()
         tv.add_top_bar(Adw.HeaderBar())
         page = Adw.PreferencesPage()
+        build(page)
         tv.set_content(page)
-        self.set_content(tv)
+        return Adw.NavigationPage(child=tv, title=title, tag=tag)
 
-        g = Adw.PreferencesGroup(title="Red Light Filter", description="Night-vision tint that keeps your dark adaptation")
+    def home_page(self):
+        tv = Adw.ToolbarView()
+        hb = Adw.HeaderBar()
+        hb.set_title_widget(Adw.WindowTitle(title="Masala Chai", subtitle=f"v{__version__}"))
+        tv.add_top_bar(hb)
+        grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=2,
+                           max_children_per_line=3, row_spacing=12, column_spacing=12, margin_top=18,
+                           margin_bottom=18, margin_start=18, margin_end=18, valign=Gtk.Align.START)
+        for tag, title, icon, enabled in TOOLS:
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=18, margin_bottom=18)
+            img = Gtk.Image.new_from_icon_name(icon)
+            img.set_pixel_size(48)
+            lbl = Gtk.Label(label=title, wrap=True, justify=Gtk.Justification.CENTER)
+            box.append(img); box.append(lbl)
+            if not enabled:
+                lbl.set_label(title + "\n(unsupported)")
+            btn = Gtk.Button(child=box, sensitive=enabled)
+            btn.add_css_class("card")
+            btn.connect("clicked", lambda _b, t=tag: self.open_tool(t))
+            grid.append(btn)
+        sc = Gtk.ScrolledWindow(child=grid)
+        tv.set_content(sc)
+        return Adw.NavigationPage(child=tv, title="Masala Chai", tag="home")
+
+    def open_tool(self, tag):
+        if tag == "redlight":
+            self.nav.push(self.tool_page(tag, "Red Light", self.build_redlight))
+        elif tag == "stack":
+            self.nav.push(self.tool_page(tag, "Stack & Timelapse", self.build_stack))
+
+    def build_redlight(self, page):
+        g = Adw.PreferencesGroup(description="Night-vision tint that keeps your dark adaptation")
         page.add(g)
         self.sw = Adw.SwitchRow(title="Enabled", active=redlight.is_on())
         self.sw.connect("notify::active", self.on_sw)
@@ -30,13 +74,8 @@ class Win(Adw.ApplicationWindow):
         row.add_suffix(self.scale)
         g.add(row)
 
-        g = Adw.PreferencesGroup(title="Star Trails Camera")
-        page.add(g)
-        r = Adw.ActionRow(title="Capture", subtitle="Camera sensors not yet supported on the 7T mainline kernel" if not camera.available() else "Ready")
-        r.set_sensitive(camera.available())
-        g.add(r)
-
-        g = Adw.PreferencesGroup(title="Stack & Timelapse", description="Combine existing frames offline")
+    def build_stack(self, page):
+        g = Adw.PreferencesGroup(description="Combine existing frames offline")
         page.add(g)
         self.folder_row = Adw.ActionRow(title="Frames folder", subtitle="None selected")
         b = Gtk.Button(label="Choose", valign=Gtk.Align.CENTER)
