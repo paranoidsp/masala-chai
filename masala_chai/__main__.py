@@ -4,9 +4,12 @@ from . import redlight, stack, stayawake, __version__
 p = argparse.ArgumentParser(prog="masala-chai", description="Offline astro toolkit for the OnePlus 7T on Linux")
 sub = p.add_subparsers(dest="cmd")
 
-r = sub.add_parser("redlight", help="red light filter")
+r = sub.add_parser("redlight", help="Twilight-style red light filter")
 r.add_argument("action", nargs="?", default="toggle", choices=["on", "off", "toggle", "status", "daemon"])
 r.add_argument("level", nargs="?", type=int)
+r.add_argument("--temp", type=int, default=None, help="Color temperature in Kelvin (1000-4000)")
+r.add_argument("--intensity", type=int, default=None, help="Tint intensity 0-100")
+r.add_argument("--dim", type=int, default=None, help="Screen dim 0-85")
 
 aw = sub.add_parser("awake", help="one-time screen timeout extender & insomnia")
 aw.add_argument("action", nargs="?", default="status",
@@ -23,11 +26,17 @@ sub.add_parser("version")
 a = p.parse_args()
 
 if a.cmd == "redlight":
-    if a.action == "daemon": redlight.daemon(a.level or 55)
-    elif a.action == "on": redlight.on(a.level)
-    elif a.action == "off": redlight.off()
-    elif a.action == "status": print("on" if redlight.is_on() else "off")
-    else: redlight.toggle()
+    if a.action == "daemon":
+        redlight.daemon(a.level)
+    elif a.action == "on":
+        inten = a.intensity if a.intensity is not None else a.level
+        redlight.on(intensity=inten, temp=a.temp, dim=a.dim)
+    elif a.action == "off":
+        redlight.off()
+    elif a.action == "status":
+        print("on" if redlight.is_on() else "off")
+    else:
+        redlight.toggle()
 elif a.cmd == "awake":
     if a.action == "daemon":
         stayawake.run_daemon(a.init, a.minutes)

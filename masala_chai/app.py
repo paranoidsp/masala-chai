@@ -63,19 +63,88 @@ class Win(Adw.ApplicationWindow):
             self.nav.push(self.tool_page(tag, "Stack & Timelapse", self.build_stack))
 
     def build_redlight(self, page):
-        g = Adw.PreferencesGroup(description="Night-vision tint that keeps your dark adaptation")
+        cfg = redlight.load_config()
+        self._rl_updating = False
+
+        g = Adw.PreferencesGroup(
+            description="Twilight-style warm tint and extra dimming overlay"
+        )
         page.add(g)
         self.sw = Adw.SwitchRow(title="Enabled", active=redlight.is_on())
         self.sw.connect("notify::active", self.on_sw)
         g.add(self.sw)
-        row = Adw.ActionRow(title="Intensity")
-        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 10, 90, 5)
-        self.scale.set_value(redlight.saved_intensity())
+
+        # Quick presets
+        g_pre = Adw.PreferencesGroup(title="Presets")
+        page.add(g_pre)
+        pre_box = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL,
+            spacing=8,
+            homogeneous=True,
+        )
+        for _key, label, temp_k, inten, dim in redlight.PRESETS:
+            btn = Gtk.Button(label=label)
+            btn.connect(
+                "clicked",
+                lambda _b, t=temp_k, i=inten, d=dim: self.apply_redlight_preset(t, i, d),
+            )
+            pre_box.append(btn)
+        g_pre.add(pre_box)
+
+        # Twilight sliders: Color temperature, Intensity, Screen dim
+        g_adj = Adw.PreferencesGroup(title="Filter")
+        page.add(g_adj)
+
+        self.rl_temp_row = Adw.ActionRow(
+            title="Color temperature",
+            subtitle=f"{cfg['temp']} K",
+        )
+        self.rl_temp = Gtk.Scale.new_with_range(
+            Gtk.Orientation.HORIZONTAL,
+            redlight.TEMP_MIN,
+            redlight.TEMP_MAX,
+            100,
+        )
+        self.rl_temp.set_value(cfg["temp"])
+        self.rl_temp.set_hexpand(True)
+        self.rl_temp.set_size_request(160, -1)
+        self.rl_temp.connect("value-changed", self.on_rl_change)
+        self.rl_temp_row.add_suffix(self.rl_temp)
+        g_adj.add(self.rl_temp_row)
+
+        self.rl_inten_row = Adw.ActionRow(
+            title="Intensity",
+            subtitle=f"{cfg['intensity']}%",
+        )
+        self.scale = Gtk.Scale.new_with_range(
+            Gtk.Orientation.HORIZONTAL,
+            redlight.INTENSITY_MIN,
+            redlight.INTENSITY_MAX,
+            5,
+        )
+        self.scale.set_value(cfg["intensity"])
         self.scale.set_hexpand(True)
         self.scale.set_size_request(160, -1)
-        self.scale.connect("value-changed", self.on_scale)
-        row.add_suffix(self.scale)
-        g.add(row)
+        self.scale.connect("value-changed", self.on_rl_change)
+        self.rl_inten_row.add_suffix(self.scale)
+        g_adj.add(self.rl_inten_row)
+
+        self.rl_dim_row = Adw.ActionRow(
+            title="Screen dim",
+            subtitle=f"{cfg['dim']}%",
+        )
+        self.rl_dim = Gtk.Scale.new_with_range(
+            Gtk.Orientation.HORIZONTAL,
+            redlight.DIM_MIN,
+            redlight.DIM_MAX,
+            5,
+        )
+        self.rl_dim.set_value(cfg["dim"])
+        self.rl_dim.set_hexpand(True)
+        self.rl_dim.set_size_request(160, -1)
+        self.rl_dim.connect("value-changed", self.on_rl_change)
+        self.rl_dim_row.add_suffix(self.rl_dim)
+        g_adj.add(self.rl_dim_row)
 
     def build_awake(self, page):
         g_cfg = Adw.PreferencesGroup(
@@ -165,12 +234,41 @@ class Win(Adw.ApplicationWindow):
         g.add(self.status)
 
     def on_sw(self, sw, _p):
-        redlight.on(self.scale.get_value()) if sw.get_active() else redlight.off()
+        if sw.get_active():
+            redlight.on(
+                intensity=self.scale.get_value(),
+                temp=self.rl_temp.get_value(),
+                dim=self.rl_dim.get_value(),
+            )
+        else:
+            redlight.off()
 
-    def on_scale(self, s):
-        redlight.save_intensity(s.get_value())
-        if redlight.is_on():
-            redlight.on(s.get_value())
+    def on_rl_change(self, _s):
+        if self._rl_updating:
+            return
+        t = int(round(self.rl_temp.get_value() / 100.0) * 100)
+        i = int(round(self.scale.get_value()))
+        d = int(round(self.rl_dim.get_value()))
+        self.rl_temp_row.set_subtitle(f"{t} K")
+        self.rl_inten_row.set_subtitle(f"{i}%")
+        self.rl_dim_row.set_subtitle(f"{d}%")
+        redlight.update(temp=t, intensity=i, dim=d)
+
+    def apply_redlight_preset(self, temp_k, inten, dim):
+        self._rl_updating = True
+        try:
+            self.rl_temp.set_value(temp_k)
+            self.scale.set_value(inten)
+            self.rl_dim.set_value(dim)
+            self.rl_temp_row.set_subtitle(f"{temp_k} K")
+            self.rl_inten_row.set_subtitle(f"{inten}%")
+            self.rl_dim_row.set_subtitle(f"{dim}%")
+        finally:
+            self._rl_updating = False
+        if not self.sw.get_active():
+            self.sw.set_active(True)
+        else:
+            redlight.update(temp=temp_k, intensity=inten, dim=dim)
 
     def choose(self, _b):
         d = Gtk.FileDialog()
