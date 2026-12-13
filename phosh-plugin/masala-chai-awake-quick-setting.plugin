@@ -1,0 +1,7 @@
+[Plugin]
+Id=masala-chai-awake-quick-setting
+Name=Masala Chai Stay Awake
+Types=quick-setting;
+Comment=Temporarily extend the current screen-off timeout by +N minutes
+Plugin=/usr/lib/phosh/plugins/libphosh-plugin-masala-chai-awake-quick-setting.so
+Icon=preferences-system-time-symbolic

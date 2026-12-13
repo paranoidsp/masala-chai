@@ -1,0 +1,7 @@
+[Plugin]
+Id=masala-chai-awake-status-icon
+Name=Masala Chai Stay Awake Countdown
+Types=status-icon;
+Comment=Shows live screen-off countdown or Insomnia status in the top bar
+Plugin=/usr/lib/phosh/plugins/libphosh-plugin-masala-chai-awake-status-icon.so
+Icon=preferences-system-time-symbolic
